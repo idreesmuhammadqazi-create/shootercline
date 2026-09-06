@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>VOXEL STRIKE — Block Warfare</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><rect width=%2216%22 height=%2216%22 fill=%22%23ffb454%22/></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="ui">
+  <!-- full-screen feedback overlays -->
+  <div id="vignette"></div>
+  <div id="lowhp"></div>
+  <div id="dmgdir"><div class="dmg-arc"></div></div>
+  <div id="scope"></div>
+
+  <!-- ============ HUD ============ -->
+  <div id="hud" class="hidden">
+    <div id="compass-wrap"><canvas id="compass" width="420" height="30"></canvas></div>
+    <div id="topbar">
+      <span id="timer">00:00</span>
+      <span id="objective">WAVE 1/10</span>
+      <span id="obj-count">HOSTILES: 0</span>
+    </div>
+
+    <div id="minimap-wrap">
+      <canvas id="minimap" width="150" height="150"></canvas>
+      <div id="uav-tag" class="hidden">UAV ONLINE</div>
+      <div id="streak-meter"></div>
+    </div>
+
+    <div id="killfeed"></div>
+
+    <div id="crosshair">
+      <span class="cl cl-t"></span><span class="cl cl-b"></span>
+      <span class="cl cl-l"></span><span class="cl cl-r"></span>
+      <span class="cdot"></span>
+    </div>
+    <div id="hitmarker">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <div id="popups"></div>
+    <div id="announce"></div>
+    <div id="interact-tip"></div>
+
+    <div id="streak-prompts"></div>
+
+    <div id="ammo-block">
+      <div id="wpn-name">M4 VANDAL</div>
+      <div id="ammo-row"><span id="ammo-mag">30</span><span id="ammo-sep">|</span><span id="ammo-res">210</span></div>
+      <div id="firemode">AUTO</div>
+      <div id="nades"></div>
+      <div id="reload-tip" class="hidden">PRESS R — RELOAD</div>
+    </div>
+
+    <div id="health-block">
+      <div id="score-row"><span id="rank">PVT.</span><span id="score">0</span></div>
+      <div id="hp-bar"><div id="hp-fill"></div></div>
+      <div id="lives"></div>
+    </div>
+  </div>
+
+  <!-- ============ SCREENS ============ -->
+  <div id="screens">
+    <div id="screen-main" class="screen">
+      <div class="menu-core">
+        <div class="game-logo">VOXEL<span>STRIKE</span></div>
+        <div class="game-sub">// BLOCK WARFARE — ARCADE OPERATIONS //</div>
+        <div class="menu-btns">
+          <button id="btn-deploy" class="mbtn primary">» DEPLOY</button>
+          <button id="btn-how" class="mbtn">FIELD MANUAL</button>
+        </div>
+        <div id="best-line">NO SERVICE RECORD ON FILE</div>
+        <div class="menu-foot">BEST EXPERIENCED ON DESKTOP · MOUSE + KEYBOARD REQUIRED</div>
+      </div>
+    </div>
+
+    <div id="screen-how" class="screen hidden">
+      <div class="menu-core wide">
+        <div class="menu-title">FIELD MANUAL</div>
+        <div class="how-cols">
+          <div>
+            <h3>MOVEMENT</h3>
+            <p><b>W A S D</b> — Move · <b>SHIFT</b> — Sprint · <b>SPACE</b> — Jump<br>
+            <b>C / CTRL</b> — Crouch · <b>ESC</b> — Pause</p>
+            <h3>COMBAT</h3>
+            <p><b>MOUSE 1</b> — Fire · <b>MOUSE 2</b> — Aim down sights<br>
+            <b>R</b> — Reload · <b>1 / 2 / Q / WHEEL</b> — Swap weapon<br>
+            <b>G</b> — Frag grenade · <b>F</b> — Melee</p>
+          </div>
+          <div>
+            <h3>KILLSTREAKS</h3>
+            <p><b>3</b> — UAV (3 kills): enemies revealed on radar<br>
+            <b>4</b> — AIRSTRIKE (5 kills): precision strike on your aim point<br>
+            <b>5</b> — ATTACK HELI (7 kills): air support hunts hostiles</p>
+            <h3>MISSION</h3>
+            <p>Survive <b>10 waves</b> of escalating hostility. You have <b>3 lives</b>.
+            Health regenerates — break line of sight to recover. Headshots pay +50.</p>
+          </div>
+        </div>
+        <button id="btn-how-back" class="mbtn">« BACK</button>
+      </div>
+    </div>
+
+    <div id="screen-loadout" class="screen hidden">
+      <div class="menu-core wide">
+        <div class="menu-title">LOADOUT &amp; RULES OF ENGAGEMENT</div>
+        <div class="lo-label">PRIMARY WEAPON</div>
+        <div id="lo-primary" class="lo-row"></div>
+        <div class="lo-label">SECONDARY WEAPON</div>
+        <div id="lo-secondary" class="lo-row"></div>
+        <div class="lo-label">DIFFICULTY</div>
+        <div id="lo-diff" class="lo-row"></div>
+        <div class="menu-btns">
+          <button id="btn-start" class="mbtn primary">» START OPERATION</button>
+          <button id="btn-load-back" class="mbtn">« BACK</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="screen-pause" class="screen hidden">
+      <div class="menu-core">
+        <div class="menu-title">OPERATION PAUSED</div>
+        <div class="opt-row"><label>MOUSE SENSITIVITY</label><input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1"><span id="sens-val">1.00</span></div>
+        <div class="opt-row"><label>VOLUME</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"><span id="vol-val">80%</span></div>
+        <div class="opt-row"><label>PARTICLES</label><input id="quality" type="checkbox" checked><span>FULL</span></div>
+        <div class="menu-btns">
+          <button id="btn-resume" class="mbtn primary">» RESUME</button>
+          <button id="btn-restart" class="mbtn">RESTART OP</button>
+          <button id="btn-quit" class="mbtn danger">ABORT TO MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="screen-death" class="screen hidden">
+      <div class="menu-core">
+        <div class="death-title">KILLED IN ACTION</div>
+        <div id="death-by">Enemy small-arms fire</div>
+        <div id="respawn-timer">REDEPLOY IN 3</div>
+        <div id="death-lives"></div>
+      </div>
+    </div>
+
+    <div id="screen-end" class="screen hidden">
+      <div class="menu-core">
+        <div id="end-title" class="menu-title">MISSION COMPLETE</div>
+        <div id="end-sub"></div>
+        <div id="end-stats"></div>
+        <div class="menu-btns">
+          <button id="btn-again" class="mbtn primary">» RE-DEPLOY</button>
+          <button id="btn-menu2" class="mbtn">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="screen-mobile" class="screen hidden">
+      <div class="menu-core">
+        <div class="menu-title">⚠ DESKTOP RECOMMENDED</div>
+        <p class="mobile-note">VOXEL STRIKE is a mouse-and-keyboard first-person shooter.
+        Pointer-lock aiming, WASD movement and weapon hotkeys require a desktop browser.
+        Touch devices are not supported for combat operations.</p>
+        <button id="btn-mobile-ok" class="mbtn">UNDERSTOOD — SHOW MENU ANYWAY</button>
+      </div>
+    </div>
+
+    <div id="countdown" class="hidden">3</div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/voxel.js"></script>
+<script src="js/render.js"></script>
+<script src="js/weapons.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/game.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
+
