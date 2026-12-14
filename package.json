@@ -1,0 +1,19 @@
+{
+  "name": "voxel-strike",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "VOXEL STRIKE — a browser-playable voxel tactical FPS built with Three.js and Web Audio.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/serve.mjs",
+    "test": "node tools/test-world.mjs",
+    "start": "node tools/serve.mjs"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

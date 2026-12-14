@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0b0e10">
+  <meta name="description" content="VOXEL STRIKE — a browser-playable voxel tactical first-person shooter. Hold Dustline Outpost across eight escalating waves.">
+  <title>VOXEL STRIKE — Operation Blacksight</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" data-state="menu">
+  <canvas id="game-canvas" aria-label="VOXEL STRIKE game viewport"></canvas>
+
+  <!-- full-screen screen effects (always above canvas, below HUD) -->
+  <div id="screen-fx" aria-hidden="true">
+    <div id="fx-vignette"></div>
+    <div id="fx-damage"></div>
+    <div id="fx-grain"></div>
+    <div id="fx-scope">
+      <div class="scope-tube"></div>
+      <div class="scope-reticle">
+        <i class="sc-h"></i><i class="sc-v"></i><i class="sc-ring"></i><i class="sc-ring2"></i>
+        <i class="sc-dot"></i>
+        <i class="sc-tick t1"></i><i class="sc-tick t2"></i><i class="sc-tick t3"></i><i class="sc-tick t4"></i>
+        <i class="sc-tick t5"></i><i class="sc-tick t6"></i><i class="sc-tick t7"></i><i class="sc-tick t8"></i>
+        <div class="scope-readout"><span>LONGSHOT .50</span><b>4.0×</b><small>ZEROED 100M</small></div>
+      </div>
+      <div class="scope-glare"></div>
+    </div>
+    <div id="fx-respawn"></div>
+    <div id="fx-hitflash"></div>
+  </div>
+
+  <!-- ============================ IN-GAME HUD ============================ -->
+  <div id="hud" class="hidden">
+    <div id="hud-top">
+      <!-- Radar -->
+      <div id="radar-wrap">
+        <div class="radar-head"><span><i class="dot-live"></i>TACTICAL RADAR</span><b id="radar-mode">PASSIVE</b></div>
+        <div class="radar-disc">
+          <canvas id="radar-canvas" width="360" height="360"></canvas>
+          <div class="radar-sweep"></div>
+          <div class="radar-ring"></div>
+          <div class="radar-north">N</div>
+        </div>
+        <div class="radar-foot"><span id="radar-coords">GRID 00·00</span><span>SECTOR 07</span></div>
+      </div>
+
+      <!-- Compass + objective -->
+      <div id="hud-center-top">
+        <div id="compass-box">
+          <canvas id="compass-canvas" width="640" height="56"></canvas>
+          <div class="compass-caret"></div>
+          <div class="compass-heading"><span id="heading-deg">000</span><small>°</small></div>
+        </div>
+        <div id="objective-bar">
+          <div class="obj-cell obj-main"><small>OBJECTIVE</small><b id="obj-text">ELIMINATE INSURGENTS</b></div>
+          <div class="obj-sep"></div>
+          <div class="obj-cell"><small>WAVE</small><b><span id="hud-wave">01</span><em>/08</em></b></div>
+          <div class="obj-sep"></div>
+          <div class="obj-cell"><small>HOSTILES</small><b id="hud-hostiles">00</b></div>
+          <div class="obj-sep"></div>
+          <div class="obj-cell"><small>MISSION TIME</small><b id="hud-timer">00:00</b></div>
+        </div>
+      </div>
+
+      <!-- Score, streak & killfeed -->
+      <div id="hud-right-top">
+        <div id="score-row">
+          <div id="rank-badge"><small>RANK</small><b id="rank-code">E1</b></div>
+          <div id="score-box"><small>SCORE</small><b id="score-val">0</b></div>
+          <div id="best-box"><small>BEST</small><b id="best-val">0</b></div>
+        </div>
+        <div id="streak-panel">
+          <div class="streak-head">
+            <div class="streak-title"><small>KILLSTREAK</small><b id="streak-val">0</b></div>
+            <div class="streak-pips"><i data-at="3"></i><i data-at="5"></i><i data-at="7"></i></div>
+            <span class="streak-next" id="streak-next">UAV IN 3</span>
+          </div>
+          <div id="streak-slots">
+            <button class="streak-slot" data-streak="uav" type="button">
+              <span class="ss-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 12l5-4"/><circle cx="12" cy="12" r="1.8" class="fill"/></svg></span>
+              <span class="ss-info"><b>TACTICAL UAV</b><small>3 KILLS · REVEAL HOSTILES</small></span>
+              <kbd>Z</kbd><i class="ss-state">LOCKED</i>
+            </button>
+            <button class="streak-slot" data-streak="airstrike" type="button">
+              <span class="ss-icon"><svg viewBox="0 0 24 24"><path d="M2 13l9-2 2-7h2l1 7 6 1v2l-6 1-1 6h-2l-2-6-9-1z"/></svg></span>
+              <span class="ss-info"><b>STRAFING RUN</b><small>5 KILLS · SIX-BOMB LINE</small></span>
+              <kbd>X</kbd><i class="ss-state">LOCKED</i>
+            </button>
+            <button class="streak-slot" data-streak="gunship" type="button">
+              <span class="ss-icon"><svg viewBox="0 0 24 24"><path d="M3 14l7-2 3-6 2 0 1 6h5v2h-5l-1 4-2 0-2-4-8 1z"/><path d="M6 18l2 2M10 18l2 2" class="thin"/></svg></span>
+              <span class="ss-info"><b>VANGUARD GUNSHIP</b><small>7 KILLS · CLOSE AIR SUPPORT</small></span>
+              <kbd>V</kbd><i class="ss-state">LOCKED</i>
+            </button>
+          </div>
+        </div>
+        <div id="killfeed"></div>
+      </div>
+    </div>
+
+    <!-- reticle + popups -->
+    <div id="crosshair">
+      <i class="ch ch-t"></i><i class="ch ch-b"></i><i class="ch ch-l"></i><i class="ch ch-r"></i>
+      <i class="ch-dot"></i>
+      <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div id="score-popups"></div>
+    <div id="hit-dirs"></div>
+    <div id="enemy-markers"></div>
+
+    <!-- bottom-left: vitals -->
+    <div id="hud-bottom-left" class="hud-panel">
+      <div class="vitals-head"><span class="op-tag">OP-1 // <b>ROOK</b></span><small id="health-state">NOMINAL</small></div>
+      <div class="vitals-row">
+        <div class="vitals-cross"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg></div>
+        <div class="vitals-main">
+          <div class="vitals-bar"><i id="health-fill"></i><span></span><span></span><span></span><span></span></div>
+          <div class="vitals-sub"><span id="health-num">100</span><small>HEALTH</small><span class="vitals-sep"></span><small>REINFORCEMENTS</small><span id="lives-pips" class="lives-pips"></span></div>
+        </div>
+      </div>
+      <div class="vitals-foot"><span id="stance-readout">STANDING · HIP</span><span id="regen-readout">REGEN READY</span></div>
+    </div>
+
+    <!-- bottom-right: weapon -->
+    <div id="hud-bottom-right" class="hud-panel">
+      <div id="weapon-slots"></div>
+      <div class="weapon-main">
+        <div class="weapon-id">
+          <small id="weapon-class">ASSAULT RIFLE</small>
+          <b id="weapon-name">MK-7 CARBINE</b>
+          <span id="weapon-mode">AUTO</span>
+        </div>
+        <div class="ammo-block">
+          <div class="ammo-nums"><b id="ammo-mag">30</b><span>/</span><em id="ammo-reserve">150</em></div>
+          <small id="ammo-label">ROUNDS</small>
+        </div>
+      </div>
+      <div id="reload-wrap">
+        <div id="reload-bar"><i id="reload-fill"></i></div>
+        <span id="reload-text">MAGAZINE READY</span>
+      </div>
+      <div class="weapon-foot">
+        <div class="grenade-box"><span class="g-icon"><svg viewBox="0 0 24 24"><rect x="7" y="9" width="10" height="12" rx="3"/><path d="M10 9V6h4v3M13 6l3-3" class="thin"/></svg></span><b id="grenade-count">3</b><small>FRAG · [G]</small></div>
+        <div class="fire-readout"><small>FIRE CONTROL</small><b id="ads-readout">HIP FIRE</b></div>
+      </div>
+    </div>
+
+    <!-- hints / announcements -->
+    <div id="hud-hints">
+      <span><kbd>R</kbd> RELOAD</span><span><kbd>RMB</kbd> ADS</span><span><kbd>G</kbd> FRAG</span><span><kbd>1-4</kbd> SWAP</span><span><kbd>SHIFT</kbd> SPRINT</span><span><kbd>C</kbd> CROUCH</span>
+    </div>
+    <div id="announce">
+      <div class="ann-deco"></div>
+      <small id="announce-kicker">SECTOR 07</small>
+      <h2 id="announce-title">WAVE 01</h2>
+      <p id="announce-sub">ELIMINATE THE INSURGENTS</p>
+    </div>
+    <div id="streak-toast"><small id="toast-kicker">KILLSTREAK READY</small><b id="toast-text">TACTICAL UAV</b><span id="toast-key">PRESS [Z] TO DEPLOY</span></div>
+    <div id="kill-banner"><small id="kill-banner-top">ELIMINATION</small><b id="kill-banner-main">+100</b><span id="kill-banner-sub"></span></div>
+    <div id="lock-hint"><div><b>MOUSE RELEASED</b><span>Click anywhere to re-engage the operation</span></div></div>
+  </div>
+
+  <!-- ============================ LOADING ============================ -->
+  <section id="screen-loading" class="screen active">
+    <div class="loading-inner">
+      <div class="load-mark">VS</div>
+      <h1>VOXEL STRIKE</h1>
+      <p>PREPARING DUSTLINE OUTPOST</p>
+      <div class="load-bar"><i id="load-fill"></i></div>
+      <small id="load-status">GENERATING VOXEL TERRAIN…</small>
+    </div>
+  </section>
+
+  <!-- ============================ MAIN MENU ============================ -->
+  <section id="screen-menu" class="screen">
+    <div class="menu-shade"></div>
+    <header class="menu-top">
+      <div class="brand-mark">
+        <span class="brand-glyph">VS</span>
+        <div><strong>VOXEL STRIKE</strong><small>TACTICAL OPERATIONS // BLACKSITE</small></div>
+      </div>
+      <div class="menu-top-right">
+        <span class="net-status"><i></i>SECURE UPLINK</span>
+        <span class="build-tag">BUILD 2.0.26 // SECTOR 07</span>
+      </div>
+    </header>
+
+    <div class="menu-main">
+      <div class="menu-left">
+        <div class="eyebrow"><span>BLACKSITE COMMAND</span><i></i><b>OPERATION 07</b></div>
+        <h1 class="title"><span class="title-top">VOXEL</span><span class="title-bottom">STRIKE<span>.</span></span></h1>
+        <p class="tagline">Block by block. Bullet by bullet. <strong>Hold Dustline Outpost.</strong></p>
+
+        <nav class="menu-nav" aria-label="Main menu">
+          <button id="btn-deploy" class="menu-btn primary" type="button">
+            <span class="mb-num">01</span>
+            <span class="mb-text"><b>DEPLOY OPERATION</b><small>Loadout, threat level &amp; insertion</small></span>
+            <span class="mb-arrow">→</span>
+          </button>
+          <button id="btn-loadout" class="menu-btn" type="button">
+            <span class="mb-num">02</span>
+            <span class="mb-text"><b>LOADOUT &amp; DIFFICULTY</b><small>Configure your starting primary</small></span>
+            <span class="mb-arrow">→</span>
+          </button>
+          <button id="btn-manual" class="menu-btn" type="button">
+            <span class="mb-num">03</span>
+            <span class="mb-text"><b>FIELD MANUAL</b><small>Controls, killstreaks &amp; combat tips</small></span>
+            <span class="mb-arrow">→</span>
+          </button>
+        </nav>
+
+        <div class="menu-record">
+          <div class="record-cell"><small>FIELD RECORD</small><b id="menu-best-score">000000</b></div>
+          <div class="record-sep"></div>
+          <div class="record-cell"><small>BEST WAVE</small><b id="menu-best-wave">—</b></div>
+          <div class="record-sep"></div>
+          <div class="record-cell"><small>THREAT CLEARED</small><b id="menu-best-diff">—</b></div>
+        </div>
+      </div>
+
+      <aside class="menu-brief">
+        <div class="brief-card">
+          <header><span>MISSION BRIEF</span><small>CLASSIFIED // EYES ONLY</small></header>
+          <div class="brief-sector"><span>SECTOR</span><b>07</b><i>SAHEL PERIMETER · 16:40 LOCAL</i></div>
+          <h3>DUSTLINE OUTPOST</h3>
+          <p>Insurgent cells have overrun a captured relay station on the desert perimeter. You are the only operator in position. Hold the compound through eight escalating assault waves until extraction.</p>
+          <ul class="brief-list">
+            <li><span>PRIMARY</span><b>Eliminate all hostile waves</b></li>
+            <li><span>SECONDARY</span><b>Survive with reinforcements intact</b></li>
+            <li><span>EXTRACTION</span><b>After wave 08 is cleared</b></li>
+          </ul>
+          <div class="brief-arsenal">
+            <small>FIELD ARSENAL // ALL FOUR CARRIED</small>
+            <div class="arsenal-chips"><span>MK-7 AR</span><span>VXR-9 SMG</span><span>M12 SHOTGUN</span><span>LONGSHOT .50</span></div>
+          </div>
+          <div class="brief-stamp">READY FOR DEPLOYMENT</div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="menu-footer">
+      <span><kbd>WASD</kbd> / <kbd>ARROWS</kbd> MOVE</span><span><kbd>SHIFT</kbd> SPRINT</span><span><kbd>RMB</kbd> ADS</span><span><kbd>G</kbd> FRAG</span><span><kbd>Z X V</kbd> KILLSTREAKS</span><span class="footer-right">DESKTOP // MOUSE + KEYBOARD</span>
+    </footer>
+  </section>
+
+  <!-- ============================ LOADOUT ============================ -->
+  <section id="screen-loadout" class="screen">
+    <div class="menu-shade full"></div>
+    <header class="sub-top">
+      <button id="loadout-back" class="ghost-btn" type="button">← BACK</button>
+      <div class="sub-title"><small>MISSION CONFIGURATION // OPERATION 07</small><h2>LOADOUT &amp; DIFFICULTY</h2></div>
+      <div class="sub-meta"><span>DUSTLINE OUTPOST</span><small>SECTOR 07 · 8 WAVES</small></div>
+    </header>
+
+    <div class="loadout-grid">
+      <div class="loadout-weapons">
+        <div class="section-label"><span>01</span> SELECT STARTING PRIMARY <small>All four weapons are carried in the field · switch with 1–4, Q/E or mouse wheel</small></div>
+        <div id="weapon-cards" class="weapon-cards"></div>
+        <div class="loadout-extra">
+          <div class="extra-card"><small>FIELD KIT</small><b>FRAG × 3</b><p>Cooked on a 2.3s fuse. Bounces off walls and rolls. Carve cover, trigger fuel barrels, or finish a wounded squad. Resupplied on respawn and every wave clear.</p></div>
+          <div class="extra-card"><small>KILLSTREAKS</small><b>3 · 5 · 7 KILLS</b><p><i>03</i> Tactical UAV reveals hostiles for 16s. <i>05</i> Strafing Run walks six bombs across your aim. <i>07</i> Vanguard Gunship circles for 22s. Progress resets on death.</p></div>
+          <div class="extra-card"><small>HOSTILE INTEL</small><b>4 COMBAT ROLES</b><p><i>R</i> Riflemen take cover and peek. <i>D</i> Raiders rush with SMGs. <i>M</i> Marksmen hold long angles. <i>B</i> Breachers close distance with shotguns.</p></div>
+        </div>
+      </div>
+      <aside class="loadout-detail">
+        <div id="weapon-detail"></div>
+      </aside>
+    </div>
+
+    <div class="loadout-lower">
+      <div class="difficulty-block">
+        <div class="section-label"><span>02</span> THREAT LEVEL <small>Enemy accuracy, reaction time, damage &amp; reinforcement count scale with threat</small></div>
+        <div id="difficulty-cards" class="difficulty-cards"></div>
+      </div>
+      <div class="deploy-block">
+        <div id="deploy-summary"></div>
+        <button id="btn-launch" class="deploy-btn" type="button"><span>DEPLOY TO SECTOR 07</span><kbd>ENTER</kbd></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ FIELD MANUAL ============================ -->
+  <section id="screen-manual" class="screen modal-screen">
+    <div class="manual-panel">
+      <button id="manual-close" class="modal-close" type="button" aria-label="Close field manual">×</button>
+      <small>FIELD MANUAL // OPERATOR CONTROLS</small>
+      <h2>HOW TO STAY ALIVE</h2>
+      <div class="manual-grid">
+        <div class="manual-col">
+          <h3>MOVEMENT</h3>
+          <div class="keyrow"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span><b>MOVE</b></div>
+          <div class="keyrow"><span><kbd>SHIFT</kbd></span><b>SPRINT · FOV KICK</b></div>
+          <div class="keyrow"><span><kbd>SPACE</kbd></span><b>JUMP</b></div>
+          <div class="keyrow"><span><kbd>C</kbd> / <kbd>CTRL</kbd></span><b>CROUCH · BETTER ACCURACY</b></div>
+        </div>
+        <div class="manual-col">
+          <h3>GUNPLAY</h3>
+          <div class="keyrow"><span><kbd>LMB</kbd></span><b>FIRE</b></div>
+          <div class="keyrow"><span><kbd>RMB</kbd></span><b>AIM DOWN SIGHTS</b></div>
+          <div class="keyrow"><span><kbd>R</kbd></span><b>RELOAD</b></div>
+          <div class="keyrow"><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> / <kbd>Q</kbd><kbd>E</kbd> / WHEEL</span><b>SWITCH WEAPON</b></div>
+          <div class="keyrow"><span><kbd>G</kbd></span><b>THROW FRAG GRENADE</b></div>
+        </div>
+        <div class="manual-col">
+          <h3>KILLSTREAKS &amp; FLOW</h3>
+          <div class="keyrow"><span><kbd>Z</kbd></span><b>UAV — 3 KILL STREAK · REVEALS HOSTILES 16S</b></div>
+          <div class="keyrow"><span><kbd>X</kbd></span><b>STRAFING RUN — 5 KILL STREAK · SIX-BOMB LINE</b></div>
+          <div class="keyrow"><span><kbd>V</kbd></span><b>VANGUARD GUNSHIP — 7 KILL STREAK · 22S AIR SUPPORT</b></div>
+          <div class="keyrow"><span><kbd>ESC</kbd></span><b>PAUSE / SETTINGS</b></div>
+        </div>
+      </div>
+      <div class="manual-tips">
+        <div><b>01 // COUNTER-STRAFE</b><p>Movement blooms your crosshair. Stop or crouch before you shoot, or hold RMB to tighten spread — especially with the LONGSHOT .50.</p></div>
+        <div><b>02 // BREAK LINE OF SIGHT</b><p>Health regenerates after four seconds out of fire. Use sandbags, containers and the outer alleys to reset fights. Red barrels detonate.</p></div>
+        <div><b>03 // STREAKS RESET ON DEATH</b><p>Unlocked rewards stay banked, but progress toward the next reward resets when you go down. Chain kills to reach the gunship.</p></div>
+      </div>
+      <button id="manual-done" class="deploy-btn small" type="button"><span>UNDERSTOOD</span><kbd>ESC</kbd></button>
+    </div>
+  </section>
+
+  <!-- ============================ PAUSE ============================ -->
+  <section id="screen-pause" class="screen modal-screen">
+    <div class="pause-panel">
+      <small>OPERATION SUSPENDED</small>
+      <h2>PAUSED</h2>
+      <div class="pause-readout">
+        <div><small>WAVE</small><b id="pause-wave">01 / 08</b></div>
+        <div><small>SCORE</small><b id="pause-score">0</b></div>
+        <div><small>TIME</small><b id="pause-time">00:00</b></div>
+        <div><small>HOSTILES</small><b id="pause-hostiles">0</b></div>
+      </div>
+      <div class="pause-settings">
+        <label class="slider-row"><span>MOUSE SENSITIVITY <b id="sens-val">1.00</b></span><input id="sens-slider" type="range" min="0.35" max="2.2" step="0.05" value="1"></label>
+        <label class="slider-row"><span>MASTER VOLUME <b id="vol-val">72%</b></span><input id="vol-slider" type="range" min="0" max="1" step="0.01" value="0.72"></label>
+        <label class="toggle-row"><input id="invert-toggle" type="checkbox"><span>INVERT VERTICAL AIM</span></label>
+      </div>
+      <div class="pause-actions">
+        <button id="btn-resume" class="deploy-btn" type="button"><span>RESUME OPERATION</span><kbd>ESC</kbd></button>
+        <button id="btn-pause-manual" class="menu-btn slim" type="button"><span class="mb-text"><b>FIELD MANUAL</b></span><span class="mb-arrow">→</span></button>
+        <button id="btn-restart" class="menu-btn slim" type="button"><span class="mb-text"><b>RESTART OPERATION</b></span><span class="mb-arrow">↻</span></button>
+        <button id="btn-abort" class="menu-btn slim danger" type="button"><span class="mb-text"><b>ABORT TO MAIN MENU</b></span><span class="mb-arrow">×</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ DEATH ============================ -->
+  <div id="screen-death">
+    <div class="death-content">
+      <div class="death-rule"></div>
+      <small>OPERATOR DOWN // SECTOR 07</small>
+      <h2>K.I.A.</h2>
+      <p id="death-by">TAKEN OUT BY HOSTILE RIFLEMAN</p>
+      <div class="respawn-line">
+        <span>REINFORCEMENTS INBOUND</span>
+        <div class="respawn-bar"><i id="respawn-fill"></i></div>
+        <b id="respawn-count">3.0</b>
+      </div>
+      <p id="lives-left">REINFORCEMENTS REMAINING ◆◆</p>
+    </div>
+  </div>
+
+  <!-- ============================ RESULT ============================ -->
+  <section id="screen-result" class="screen modal-screen">
+    <div class="result-panel">
+      <small id="result-eyebrow">AFTER-ACTION REPORT // SECTOR 07</small>
+      <h2 id="result-title">MISSION ACCOMPLISHED</h2>
+      <p id="result-sub">Dustline Outpost is secure. Extraction inbound.</p>
+      <div id="record-badge">◆ NEW FIELD RECORD ◆</div>
+      <div class="result-grid">
+        <div class="res-cell main"><small>FINAL SCORE</small><b id="res-score">0</b></div>
+        <div class="res-cell main"><small>ELIMINATIONS</small><b id="res-kills">0</b></div>
+        <div class="res-cell"><small>HEADSHOTS</small><b id="res-headshots">0</b></div>
+        <div class="res-cell"><small>ACCURACY</small><b id="res-accuracy">0%</b></div>
+        <div class="res-cell"><small>TIME</small><b id="res-time">00:00</b></div>
+        <div class="res-cell"><small>BEST STREAK</small><b id="res-streak">0</b></div>
+        <div class="res-cell"><small>WAVES CLEARED</small><b id="res-waves">0 / 8</b></div>
+        <div class="res-cell"><small>DIFFICULTY</small><b id="res-diff">REGULAR</b></div>
+        <div class="res-cell"><small>REINFORCEMENTS LOST</small><b id="res-deaths">0</b></div>
+      </div>
+      <div class="result-actions">
+        <button id="btn-retry" class="deploy-btn" type="button"><span>REDEPLOY OPERATION</span><kbd>R</kbd></button>
+        <button id="btn-result-menu" class="menu-btn slim" type="button"><span class="mb-text"><b>RETURN TO MAIN MENU</b></span><span class="mb-arrow">→</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ NON-DESKTOP NOTICE ============================ -->
+  <section id="screen-touch">
+    <div class="touch-inner">
+      <div class="brand-mark touch-brand"><span class="brand-glyph">VS</span><div><strong>VOXEL STRIKE</strong><small>TACTICAL OPERATIONS // BLACKSITE</small></div></div>
+      <div class="touch-tag">DESKTOP COMMAND RECOMMENDED</div>
+      <h1>THIS ONE NEEDS A<br><span>MOUSE &amp; KEYBOARD.</span></h1>
+      <p>VOXEL STRIKE is a first-person tactical shooter built for pointer-lock aiming, WASD movement and right-click aim-down-sights. Your current viewport is too small or touch-only for a reliable run.</p>
+      <div class="touch-grid">
+        <div><b>01</b><span>Open on a desktop or laptop with a physical keyboard and mouse.</span></div>
+        <div><b>02</b><span>Use a window at least 960px wide for the full tactical HUD.</span></div>
+        <div><b>03</b><span>Click DEPLOY to capture the mouse — press ESC any time to pause.</span></div>
+      </div>
+      <div class="touch-foot"><span>WASD / ARROWS · MOVE</span><span>RMB · ADS</span><span>LMB · FIRE</span><span>Z X V · KILLSTREAKS</span></div>
+    </div>
+  </section>
+
+  <!-- ============================ ROTATE / ERROR ============================ -->
+  <div id="webgl-error" class="hidden">
+    <h2>WEBGL UNAVAILABLE</h2>
+    <p>VOXEL STRIKE needs hardware-accelerated WebGL. Enable it in your browser settings or try a recent desktop browser.</p>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
